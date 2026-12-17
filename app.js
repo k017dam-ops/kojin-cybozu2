@@ -666,10 +666,14 @@ if (typeof document !== "undefined") {
       headers: { "Content-Type": "application/json", "X-Goog-Api-Key": store.googleApiKey, "X-Goog-FieldMask": "routes.duration" },
       body: JSON.stringify({ origin: { address: store.homeAddress }, destination: { address: dest }, travelMode: "DRIVE", routingPreference: "TRAFFIC_AWARE", departureTime: depISO })
     });
-    if (!res.ok) throw new Error("routes " + res.status);
+    if (!res.ok) {
+      let detail = "";
+      try { const ej = await res.json(); detail = (ej && ej.error && (ej.error.message || ej.error.status)) || ""; } catch (ignore) {}
+      throw new Error("Googleエラー " + res.status + (detail ? "：" + detail : ""));
+    }
     const j = await res.json();
     const dur = j && j.routes && j.routes[0] && j.routes[0].duration;
-    if (!dur) throw new Error("no route");
+    if (!dur) throw new Error("経路が見つかりませんでした");
     return Math.round(parseInt(dur, 10) / 60);
   }
   async function updateDeparture(e, ymd) {
@@ -701,7 +705,7 @@ if (typeof document !== "undefined") {
       saveStore(false);
       if (document.getElementById("departBox") === box) showCalc(travel, "交通状況つき");
     } catch (err) {
-      if (document.getElementById("departBox") === box) box.innerHTML = '<span class="departSub">🚗 出発を計算できませんでした（住所が特定できないときは、この予定の「直す」で現場の住所か移動時間を登録してください）</span>' + mapLink;
+      if (document.getElementById("departBox") === box) box.innerHTML = '<span class="departSub">🚗 出発を計算できませんでした［詳細：' + esc(err && err.message ? err.message : "不明なエラー") + '］（住所が特定できないときは、この予定の「直す」で現場の住所か移動時間を登録してください）</span>' + mapLink;
     }
   }
 
